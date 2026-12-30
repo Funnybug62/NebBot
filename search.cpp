@@ -156,11 +156,15 @@ void storeEntry(uint64_t hash, int eval, Move best, int depth, BoundType b) {
 } 
 
 bool nonKPPresent(Board& board) {
-    for (int i = 1; i < 11; i++) {
-        if (i == 5 || i == 6) continue;
-        if (board.pieces[i] != 0ULL) return true;
+    if (board.turn == WHITE) {
+        for (int i = 1; i < 5; i++) {
+            if (board.pieces[i] != 0ULL) return true;
+        }
+    } else {
+        for (int i = 7; i < 11; i++) {
+            if (board.pieces[i] != 0ULL) return true;
+        }
     }
-
     return false;
 }
 
@@ -187,13 +191,15 @@ int search::negamax(int depth, int ply, Board& board, int alpha, int beta, std::
     // within the search is effectively a draw with best play.
     if (board.isRepetition()) return 0;
 
-    int best = NEG_INF - depth;
+    int best = NEG_INF;
     MoveList moves;
     moveGen::generateMoves(board, moves);
 
     uint64_t hash = board.currentHash;
     int index = hash & 0x7FFFFF;
     TableEntry entry = TT[index];
+    if (entry.eval > 29000) entry.eval -= ply;
+    if (entry.eval < -29000) entry.eval += ply;
     Move ttMove = {-1, -1, 0, 0};
 
     if (entry.hash != 0 && entry.hash == hash) {
@@ -214,6 +220,16 @@ int search::negamax(int depth, int ply, Board& board, int alpha, int beta, std::
         ttMove = entry.best;
     }
 
+    if (moves.empty()) {
+        int kingSq = (board.turn == WHITE) ? moveGen::get_lsb(board.pieces[WK]) : moveGen::get_lsb(board.pieces[BK]);
+
+        if (kingSq != -1 && moveGen::isSquareAttacked(board, kingSq)) {
+            return NEG_INF + ply + 1;
+        } else {
+            return 0;
+        }
+    }
+    
     if (depth <= 0) return qSearch(board, alpha, beta);
 
     if (depth > 0) {
@@ -230,16 +246,6 @@ int search::negamax(int depth, int ply, Board& board, int alpha, int beta, std::
             }
             moves.moves[j + 1] = keyM;
             scores[j + 1] = keyS;
-        }
-    }
-
-    if (moves.empty()) {
-        int kingSq = (board.turn == WHITE) ? moveGen::get_lsb(board.pieces[WK]) : moveGen::get_lsb(board.pieces[BK]);
-
-        if (kingSq != -1 && moveGen::isSquareAttacked(board, kingSq)) {
-            return NEG_INF - depth;
-        } else {
-            return 0;
         }
     }
 
@@ -335,7 +341,10 @@ int search::negamax(int depth, int ply, Board& board, int alpha, int beta, std::
     if (best <= originalAlpha) bound = UPPER_BOUND;
     else if (best >= beta) bound = LOWER_BOUND;
     else bound = EXACT;
-    storeEntry(board.currentHash, best, bestMove, depth, bound);
+    int saved = best;
+    if (saved > 29000) saved += ply;
+    if (saved < -29000) saved -= ply;
+    storeEntry(board.currentHash, saved, bestMove, depth, bound);
 
     return best;
 }

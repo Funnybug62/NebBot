@@ -29,7 +29,7 @@ public class CreateBoard extends JPanel {
     private int lastMoveFrom = -1;
     private int lastMoveTo = -1;
     private int currentTurn = 1; // 1 white : -1 black
-    private boolean playerStarting = true; // change to change colors
+    private boolean playerStarting = false; // change to change colors
     private boolean canMakeEngineMove = !playerStarting;
     private boolean canCastleWhiteKing = true;
     private boolean canCastleBlackKing = true;

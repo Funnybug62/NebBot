@@ -6,6 +6,7 @@
 
 #include <vector>
 #include <algorithm>
+#include <cstdlib>
 #include <limits>
 #include <fstream>
 #include <iostream>
@@ -210,6 +211,16 @@ void eval::initPassedMasks() {
     }
 }
 
+static int cleanupBonus(int loneKingSq, int attackerKingSq, uint64_t majors, uint64_t minors) {
+    if (!majors && __builtin_popcountll(minors) < 2) return 0;
+
+    const int file = loneKingSq % 8, rank = loneKingSq / 8;
+    const int centerDist = std::max(3 - file, file - 4) + std::max(3 - rank, rank - 4);
+    const int kingDist = std::abs(file - attackerKingSq % 8) + std::abs(rank - attackerKingSq / 8);
+
+    return 10 * centerDist + 4 * (14 - kingDist);
+}
+
 int eval::evaluate(Board& board) {
     if (!useNNUE) {
         int score = 0;
@@ -310,6 +321,17 @@ int eval::evaluate(Board& board) {
 
         int phase = (mgPhase > 24) ? 24 : mgPhase;
         score += ((mgScore * phase) + (egScore * (24 - phase))) / 24;
+
+        if (board.pieces[WK] && board.pieces[BK]) {
+            const int wKing = moveGen::get_lsb(board.pieces[WK]);
+            const int bKing = moveGen::get_lsb(board.pieces[BK]);
+
+            if (board.blackOcc == board.pieces[BK]) {
+                score += cleanupBonus(bKing, wKing, board.pieces[WR] | board.pieces[WQ], board.pieces[WN] | board.pieces[WB]);
+            } else if (board.whiteOcc == board.pieces[WK]) {
+                score -= cleanupBonus(wKing, bKing, board.pieces[BR] | board.pieces[BQ], board.pieces[BN] | board.pieces[BB]);
+            }
+        }
 
         return score;
     } else {

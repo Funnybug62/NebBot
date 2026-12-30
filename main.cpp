@@ -22,6 +22,21 @@ void init() {
     if (eval::useNNUE) { nnue::initNNUE(); nnue::buildFeatureTable(); }
 }
 
+static void updateGameHistory(Board& board) {
+    static std::vector<uint64_t> history;
+    static int lastClock = -1;
+
+    const bool samePosition = !history.empty() && history.back() == board.currentHash && board.halfmoveClock == lastClock;
+
+    if (!samePosition) {
+        if (board.halfmoveClock == 0 || board.halfmoveClock != lastClock + 1) history.clear();
+        history.push_back(board.currentHash);
+        lastClock = board.halfmoveClock;
+    }
+
+    board.hashHistory = history;
+}
+
 int main() {
     init();
 
@@ -38,6 +53,7 @@ int main() {
         } else if (line.find("position fen ") == 0) {
             std::string fen = line.substr(13);
             board.loadFromFen(fen);
+            updateGameHistory(board);
             nnue::refreshAccumulator(board);
         } else if (line.find("go") == 0) {
             MoveList moves;
@@ -46,11 +62,11 @@ int main() {
             int evalWhite = eval::evaluate(board);
             int evalSideToMove = evalWhite * board.turn;
             std::cout << "Evaluation (white): " << evalWhite
-                      << " | Evaluation (side-to-move): " << evalSideToMove
-                      << std::endl;
+                    << " | Evaluation (side-to-move): " << evalSideToMove
+                    << std::endl;
 
-            
-            int maxTimeMs = 500;
+
+            int maxTimeMs = 1000;
             Move bestMove = search::startSearch(board, maxTimeMs);
 
             if (bestMove.flags == CHECKMATE_ENGINE) {
