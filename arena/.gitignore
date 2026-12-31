@@ -1,0 +1,4 @@
+# Downloaded engines and match output (large, machine-specific)
+stockfish/
+results/
+__pycache__/
