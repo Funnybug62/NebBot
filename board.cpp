@@ -1,10 +1,6 @@
 #include "board.h"
 #include "nnue.h"
-#include <sstream>
-#include <cassert>
-#include <random>
-#include <iostream>
-#include <algorithm>
+#include "eval.h"
 
 uint64_t pieceKeys[12][64];
 uint64_t sideKey;
@@ -113,10 +109,8 @@ bool Board::validate() const {
         if (pieces[i] != expectedPieces[i]) return false;
     }
 
-    uint64_t expectedWhite = expectedPieces[WP] | expectedPieces[WN] | expectedPieces[WB] |
-                             expectedPieces[WR] | expectedPieces[WQ] | expectedPieces[WK];
-    uint64_t expectedBlack = expectedPieces[BP] | expectedPieces[BN] | expectedPieces[BB] |
-                             expectedPieces[BR] | expectedPieces[BQ] | expectedPieces[BK];
+    uint64_t expectedWhite = expectedPieces[WP] | expectedPieces[WN] | expectedPieces[WB] | expectedPieces[WR] | expectedPieces[WQ] | expectedPieces[WK];
+    uint64_t expectedBlack = expectedPieces[BP] | expectedPieces[BN] | expectedPieces[BB] | expectedPieces[BR] | expectedPieces[BQ] | expectedPieces[BK];
     uint64_t expectedAll = expectedWhite | expectedBlack;
 
     if (whiteOcc != expectedWhite) return false;
@@ -191,8 +185,10 @@ StateInfo Board::makeMove(Move m) {
         halfmoveClock
     };
 
-    nnue::accStack[nnue::accTop+1] = nnue::accStack[nnue::accTop];
-    ++nnue::accTop;
+    if (eval::useNNUE) {
+        nnue::accStack[nnue::accTop+1] = nnue::accStack[nnue::accTop];
+        ++nnue::accTop;
+    }
 
     if (m.flags == EN_PASSANT) {
         s.capturedPiece = (turn == WHITE) ? B_PAWN : W_PAWN;
@@ -471,7 +467,7 @@ StateInfo Board::makeMove(Move m) {
 void Board::unmakeMove(Move m, StateInfo s) {
     turn = (turn == WHITE) ? BLACK : WHITE;
     int piece = squares[m.to];
-    --nnue::accTop;
+    if (eval::useNNUE) --nnue::accTop;
 
     if (m.flags == EN_PASSANT) {
         const int victimSq = (turn == WHITE) ? m.to + 8 : m.to - 8;

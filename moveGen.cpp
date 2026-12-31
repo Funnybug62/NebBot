@@ -603,8 +603,7 @@ static uint64_t attackersTo(Board& board, int to, uint64_t occ) {
 }
 
 inline int typeOf(int piece) {         
-    return (piece <= W_KING) ? piece - W_PAWN     
-                             : piece - B_PAWN;     
+    return (piece <= W_KING) ? piece - W_PAWN : piece - B_PAWN;     
 }
 
 int moveGen::SEE(Board& board, Move m) {
@@ -619,7 +618,7 @@ int moveGen::SEE(Board& board, Move m) {
     int aType = typeOf(board.squares[m.from]);
     occ ^= (1ULL << m.from);
     if (m.flags == EN_PASSANT) {
-        occ ^= (1ULL << (to + (board.turn == WHITE ? -8 : 8)));
+        occ ^= (1ULL << (to + (board.turn == WHITE ? 8 : -8)));
     }
 
     int side = -board.turn;
@@ -650,8 +649,7 @@ int moveGen::SEE(Board& board, Move m) {
         side = -side;
     }
 
-    while (--d > 0)
-        gain[d - 1] = -std::max(-gain[d - 1], gain[d]);
+    for (; d > 0; --d) gain[d - 1] = -std::max(-gain[d - 1], gain[d]);
 
     return gain[0];
 }

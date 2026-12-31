@@ -3,17 +3,22 @@
 
 #include <string>
 #include <vector>
+#include <sstream>
+#include <cassert>
+#include <random>
+#include <iostream>
+#include <algorithm>
 #include "Types.h"
 
 struct StateInfo {
-   int capturedPiece;
-   int enPassantSq;
-   bool w_kingside;
-   bool w_queenside;
-   bool b_kingside;
-   bool b_queenside;
-   uint64_t previousHash;
-   int halfmoveClock;
+    int capturedPiece;
+    int enPassantSq;
+    bool w_kingside;
+    bool w_queenside;
+    bool b_kingside;
+    bool b_queenside;
+    uint64_t previousHash;
+    int halfmoveClock;
 };
 
 class Board{

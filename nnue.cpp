@@ -1,6 +1,7 @@
 #include "nnue.h"
 #include "Types.h"
 #include "board.h"
+#include "eval.h"
 
 #include <algorithm>
 #include <cmath>
@@ -67,6 +68,8 @@ inline int pop_lsb(uint64_t& bb) {
 }
 
 void nnue::accAdd(int idx, int sq) {
+    if (!eval::useNNUE) return;
+
     int wf = idx * 64 + (sq^56);
     int bp = (idx >= 6) ? idx - 6 : idx + 6;
     int bf = bp * 64 + sq;
@@ -78,6 +81,8 @@ void nnue::accAdd(int idx, int sq) {
 }
 
 void nnue::accRemove(int idx, int sq) {
+    if (!eval::useNNUE) return;
+    
     int wf = idx * 64 + (sq^56);
     int bp = (idx >= 6) ? idx - 6 : idx + 6;
     int bf = bp * 64 + sq;

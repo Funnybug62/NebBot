@@ -275,14 +275,14 @@ int eval::evaluate(Board& board) {
             int sq = moveGen::get_lsb(whitePawns);
 
             int file = sq % 8;
-            int rank = sq / 8;
+            int rank = 7 - sq / 8;
 
             if (!(neighborFilesMask[file] & allWhitePawns)) {
                 mgScore -= 20;
                 egScore -= 25;
             }
             if (!(passedMaskWhite[sq] & allBlackPawns)) {
-                if (1ULL << (sq + 8) & board.allOcc) {
+                if (1ULL << (sq - 8) & board.allOcc) {
                     mgScore += passed_mg[rank] * 0.5;
                     egScore += passed_eg[rank] * 0.5;
                 } else {
@@ -307,7 +307,7 @@ int eval::evaluate(Board& board) {
             }
 
             if (!(passedMaskBlack[sq] & allWhitePawns)) {
-                if (1ULL << (sq - 8) & board.allOcc) {
+                if (1ULL << (sq + 8) & board.allOcc) {
                     mgScore -= passed_mg[rank] * 0.5;
                     egScore -= passed_eg[rank] * 0.5;
                 } else {
