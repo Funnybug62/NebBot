@@ -8,7 +8,8 @@ CXX      := clang++
 TARGET   := chess_engine
 
 SRCS     := board.cpp eval.cpp main.cpp moveGen.cpp nnue.cpp search.cpp
-OBJS     := $(SRCS:.cpp=.o)
+BUILD 	 := build
+OBJS     := $(SRCS:%.cpp=$(BUILD)/%.o)
 DEPS     := $(OBJS:.o=.d)
 
 CXXFLAGS := -std=c++17 -Wall -Wextra -MMD -MP
@@ -29,13 +30,16 @@ debug: clean $(TARGET)
 $(TARGET): $(OBJS)
 	$(CXX) $(CXXFLAGS) $(OBJS) -o $@
 
-%.o: %.cpp
+$(BUILD)/%.o: %.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD):
+	mkdir -p $@
 
 run: $(TARGET)
 	./$(TARGET)
 
 clean:
-	rm -f $(OBJS) $(DEPS) $(TARGET)
+	rm -rf $(BUILD) $(TARGET)
 
 -include $(DEPS)

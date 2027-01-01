@@ -12,3 +12,4 @@ ChessEngine
 chess_engine
 *.o
 *.d
+build/
