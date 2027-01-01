@@ -158,6 +158,19 @@ bool Board::isFiftyMoveDraw() const {
     return halfmoveClock >= 100;
 }
 
+bool Board::isInsufficientMaterial() const {
+    if (pieces[WP] | pieces [BP] | pieces[WQ] | pieces[BQ] | pieces[WR] | pieces[BR]) return false;
+
+    const uint64_t knights = pieces[BN] | pieces[WN];
+    const uint64_t bishops = pieces[BB] | pieces[WB];
+
+    if (__builtin_popcountll(knights | bishops) <= 1) return true;
+    if (knights) return false;
+
+    const uint64_t LIGHT = 0xAA55AA55AA55AA55ULL;
+    return !(bishops & LIGHT) || !(bishops & ~LIGHT);
+}
+
 void Board::reset() {
     for (int i = 0; i < 64; i++) squares[i] = EMPTY;
     for (int i = 0; i < 12; i++) pieces[i] = 0ULL;

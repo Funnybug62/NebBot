@@ -62,6 +62,7 @@ public:
     bool validate() const;
     bool isRepetition() const;    // true on the first repetition (2nd occurrence) within the halfmove window
     bool isThreefold() const;     // true on a strict threefold (3rd occurrence)
+    bool isInsufficientMaterial() const; // true if only bishop or only knight left or nothing
     bool isFiftyMoveDraw() const; // true once 100 plies have passed with no capture or pawn move
 
     static void initAll();

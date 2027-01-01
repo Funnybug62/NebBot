@@ -110,9 +110,6 @@ public class CreateBoard extends JPanel {
                                     boolean oldCBQ = canCastleBlackQueen;
                                     int flags = computeMoveFlags(sourceTile, clickedIndex, board[sourceTile], capturedPiece);
 
-                                    if (capturedPiece == 0 && piece != 9 && piece != 1) turnsSinceCapture++;
-                                    else turnsSinceCapture = 0;
-                                    
                                     if (piece == 6 && castling == false) {
                                         canCastleWhiteKing = false;
                                         canCastleWhiteQueen = false;
@@ -136,6 +133,9 @@ public class CreateBoard extends JPanel {
                                         repaint();
                                         return;
                                     }
+
+                                    if (capturedPiece == 0 && piece != 9 && piece != 1) turnsSinceCapture++;
+                                    else turnsSinceCapture = 0;
 
                                     lastMoveFrom = sourceTile;
                                     lastMoveTo = clickedIndex;
@@ -219,6 +219,22 @@ public class CreateBoard extends JPanel {
                 canMakeEngineMove = true;
             }
         }
+    }
+
+    private boolean insufficientMaterial() {
+        int knights = 0, light = 0, dark = 0;
+        for (int i = 0; i < 64; i++) {
+            switch (board[i]) {
+                case 0: case 6: case 14: break;
+                case 2: case 10: knights++; break;
+                case 3: case 11:
+                    if ((i / 8 + i % 8) % 2 == 0) light++; else dark++;
+                    break;
+                default: return false;
+            }
+        }
+        if (knights + light + dark <= 1) return true;
+        return knights == 0 && (light == 0 || dark == 0);
     }
 
     public boolean loadFromFen(String fen) {
@@ -990,9 +1006,11 @@ public class CreateBoard extends JPanel {
         int count = positionCounts.merge(key, 1, Integer::sum);
 
         if (count >= 3) {
-            announceDraw("Draw by threefold repetition");
+            announceDraw("Draw cuz threefold repetition");
         } else if (turnsSinceCapture >= 100) {
-            announceDraw("Draw by fifty-move rule");
+            announceDraw("Draw cuz fifty-move rule");
+        } else if (insufficientMaterial()) {
+            announceDraw("draw cuz insufficient material");
         }
     }
 

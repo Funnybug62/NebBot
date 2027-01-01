@@ -189,7 +189,7 @@ int search::negamax(int depth, int ply, Board& board, int alpha, int beta, std::
 
     // Draw on the first repetition inside the search: a position that recurs
     // within the search is effectively a draw with best play.
-    if (board.isRepetition()) return 0;
+    if (board.isRepetition() || board.isInsufficientMaterial()) return 0;
 
     int best = NEG_INF;
     if (depth <= 0) return qSearch(board, alpha, beta);
@@ -365,7 +365,7 @@ int scoreMove(Board& board, Move m, Move ttMove, int ply) {
 }
 
 int search::qSearch(Board& board, int alpha, int beta) {
-    if (board.isRepetition() || board.isFiftyMoveDraw()) return 0;
+    if (board.isRepetition() || board.isFiftyMoveDraw() || board.isInsufficientMaterial()) return 0;
 
     int standPat = eval::evaluate(board) * board.turn; // Eval if player does nothing
 

@@ -143,7 +143,7 @@ def chess_data_chunks():
 def build_data():
     white_chunks, black_chunks, target_chunks = [], [], []
     skipped_fens = 0
-    for label, chunks in (("positions", position_chunks()), ("chessData", chess_data_chunks()), ("chessyP", huggingface_chunks())):
+    for label, chunks in [("chessData", chess_data_chunks())]:
         for fens, scores in tqdm(chunks, desc=f"encoding {label}", unit="chunk"):
             white, black, targets, skipped = encode_chunk(fens, scores)
             white_chunks.append(white)
@@ -222,8 +222,8 @@ def train(model):
         print(f"Validation loss: {val_loss:.6f}")
 
 def main():
-    #build_data()
-    train(NN())
+    build_data()
+    # train(NN())
 
 if __name__ == "__main__":
     main()
