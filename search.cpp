@@ -192,8 +192,9 @@ int search::negamax(int depth, int ply, Board& board, int alpha, int beta, std::
     if (board.isRepetition()) return 0;
 
     int best = NEG_INF;
+    if (depth <= 0) return qSearch(board, alpha, beta);
+
     MoveList moves;
-    moveGen::generateMoves(board, moves);
 
     uint64_t hash = board.currentHash;
     int index = hash & 0x7FFFFF;
@@ -219,6 +220,7 @@ int search::negamax(int depth, int ply, Board& board, int alpha, int beta, std::
         }
         ttMove = entry.best;
     }
+    moveGen::generateMoves(board, moves);
 
     if (moves.empty()) {
         int kingSq = (board.turn == WHITE) ? moveGen::get_lsb(board.pieces[WK]) : moveGen::get_lsb(board.pieces[BK]);
@@ -229,8 +231,6 @@ int search::negamax(int depth, int ply, Board& board, int alpha, int beta, std::
             return 0;
         }
     }
-    
-    if (depth <= 0) return qSearch(board, alpha, beta);
 
     if (depth > 0) {
         int scores[256];
@@ -272,7 +272,7 @@ int search::negamax(int depth, int ply, Board& board, int alpha, int beta, std::
         }
 
         // zero window for more pruning
-        if (-negamax(depth - 2, ply+1, board, -beta, -beta + 1, startTime, limit, false) >= beta) {
+        if (-negamax(depth - 3 - depth/4, ply+1, board, -beta, -beta + 1, startTime, limit, false) >= beta) {
             board.turn = originalTurn;
             board.enPassantSq = originalEPsq;
             board.currentHash = originalHash;
@@ -301,13 +301,7 @@ int search::negamax(int depth, int ply, Board& board, int alpha, int beta, std::
         if (moveCount == 1) {
             score = -negamax(newDepth, ply+1, board, -beta, -alpha, startTime, limit, true);
         } else {
-            int R = 0;
-            if (depth >= 3 && moveCount > 3 && !isTactical && !inCheck) {
-                R = 1;
-                if (moveCount > 6) R = 2;    
-                if (R > newDepth - 1) R = newDepth - 1;
-                if (R < 0) R = 0;
-            }
+            int R = (int) (0.75 + std::log(depth) * std::log(moveCount) / 2.25);
 
             score = -negamax(newDepth - R, ply+1, board, -alpha - 1, -alpha, startTime, limit, true);
 
