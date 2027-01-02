@@ -2,6 +2,7 @@
 #   make            build the optimized engine
 #   make debug      build with sanitizers + symbols for bug hunting
 #   make run        build (if needed) and run the engine
+#   make quiet      build the quiet-position filter used by NNUE.py
 #   make clean      remove build artifacts
 
 CXX      := clang++
@@ -21,7 +22,7 @@ DBGFLAGS := -O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer
 
 CXXFLAGS += $(RELFLAGS)
 
-.PHONY: all debug run clean
+.PHONY: all debug run quiet clean
 
 all: $(TARGET)
 
@@ -36,6 +37,11 @@ $(BUILD)/%.o: $(SRCDIR)/%.cpp | $(BUILD)
 
 $(BUILD):
 	mkdir -p $@
+
+quiet: $(BUILD)/quiet
+
+$(BUILD)/quiet: tools/quiet.cpp $(filter-out $(BUILD)/main.o,$(OBJS))
+	$(CXX) $(CXXFLAGS) -I$(SRCDIR) $^ -o $@
 
 run: $(TARGET)
 	./$(TARGET)

@@ -1,4 +1,3 @@
-import duckdb
 import struct
 import torch
 import os

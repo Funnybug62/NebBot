@@ -1,4 +1,8 @@
 import math
+import os
+import subprocess
+import sys
+from multiprocessing import Pool
 import numpy as np
 import pandas as pd
 import torch
@@ -13,7 +17,9 @@ FEATURE_COUNT = 12 * 64
 MAX_PIECES = 32
 CSV_CHUNK_SIZE = 100_000
 BATCH_SIZE = 4_096
-SCORE_SCALE = 250.0
+SCORE_SCALE = 400.0
+VAL_RATIO = 0.03
+DATA_FILES = ("white_in.npy", "black_in.npy", "targets.npy")
 PIECE_TO_INDEX = {piece: index for index, piece in enumerate("PNBRQKpnbrqk")}
 
 class NN(nn.Module):
@@ -21,9 +27,7 @@ class NN(nn.Module):
         super().__init__()
 
         self.sharedLayer = nn.Linear(FEATURE_COUNT, 256)
-        self.layerOne = nn.Linear(512, 32)
-        self.layerTwo = nn.Linear(32, 32)
-        self.layerThree = nn.Linear(32, 1)
+        self.layerOne = nn.Linear(512, 1)
 
     def forward(self, white_input, black_input):
         white_features = self.sharedLayer(white_input)
@@ -31,12 +35,7 @@ class NN(nn.Module):
 
         combined = torch.cat((white_features, black_features), dim=-1)
         x = F.relu(combined)
-        x = self.layerOne(x)
-        x = F.relu(x)
-        x = self.layerTwo(x)
-        x = F.relu(x)
-        x = self.layerThree(x)
-        return torch.tanh(x)
+        return torch.tanh(self.layerOne(x))
 
 
 def encode_fen(fen):
@@ -131,30 +130,43 @@ def huggingface_chunks():
 def chess_data_chunks():
     for chunk in pd.read_csv("chessData.csv", usecols=["FEN", "Evaluation"], chunksize=CSV_CHUNK_SIZE):
         evaluation = chunk["Evaluation"].astype("string")
-        score = pd.to_numeric(evaluation, errors="coerce")
-        is_mate = evaluation.str.contains("#", na=False)
-        score = score.mask(is_mate & evaluation.str.contains("-", na=False), -3000.0)
-        score = score.mask(is_mate & ~evaluation.str.contains("-", na=False), 3000.0)
+        score = pd.to_numeric(evaluation, errors="coerce")  # drop mates
         valid = chunk["FEN"].notna() & score.notna()
         if valid.any():
             yield chunk.loc[valid, "FEN"].to_numpy(), normalize_scores(score[valid])
 
 
+def quiet_mask(fens):
+    result = subprocess.run(["build/quiet"], input="\n".join(fens) + "\n", capture_output=True, text=True, check=True)
+    mask = np.frombuffer(result.stdout.encode(), dtype=np.uint8) == ord("1")
+    if len(mask) != len(fens):
+        raise RuntimeError(f"quiet filter returned {len(mask)} results for {len(fens)} positions")
+    return mask
+
+
+def filter_and_encode(chunk):
+    fens, scores = chunk
+    quiet = quiet_mask(fens)
+    return *encode_chunk(fens[quiet], scores[quiet]), int((~quiet).sum())
+
+
 def build_data():
+    subprocess.run(["make", "quiet"], check=True)
     white_chunks, black_chunks, target_chunks = [], [], []
-    skipped_fens = 0
+    skipped_fens = noisy = 0
     for label, chunks in [("chessData", chess_data_chunks())]:
-        for fens, scores in tqdm(chunks, desc=f"encoding {label}", unit="chunk"):
-            white, black, targets, skipped = encode_chunk(fens, scores)
-            white_chunks.append(white)
-            black_chunks.append(black)
-            target_chunks.append(targets)
-            skipped_fens += skipped
+        with Pool(5) as pool:
+            for white, black, targets, skipped, dropped in tqdm(pool.imap(filter_and_encode, chunks), desc=f"encoding {label}", unit="chunk"):
+                white_chunks.append(white)
+                black_chunks.append(black)
+                target_chunks.append(targets)
+                skipped_fens += skipped
+                noisy += dropped
 
     np.save("white_in.npy", np.concatenate(white_chunks))
     np.save("black_in.npy", np.concatenate(black_chunks))
     np.save("targets.npy", np.concatenate(target_chunks))
-    print(f"Saved {sum(map(len, target_chunks)):,} positions; skipped {skipped_fens:,} invalid FENs.")
+    print(f"Saved {sum(map(len, target_chunks)):,} positions; skipped {skipped_fens:,} invalid FENs and {noisy:,} noisy positions.")
 
 def indices_to_features(indices, device):
     indices = indices.to(device, non_blocking=True)
@@ -181,18 +193,25 @@ def evaluate(model, dataloader, device):
 
 
 def train(model):
-    split = 40_000_000
-    splitEnd = 10_000_000
-    total = split + splitEnd
-    white_inputs = torch.from_numpy(np.load("white_in.npy", mmap_mode="r")[:total].copy())
-    black_inputs = torch.from_numpy(np.load("black_in.npy", mmap_mode="r")[:total].copy())
-    target_scores = torch.from_numpy(np.load("targets.npy", mmap_mode="r")[:total].copy()).float()
-    train_dataset = TensorDataset(white_inputs[:split], black_inputs[:split], target_scores[:split])
-    val_dataset = TensorDataset(white_inputs[split:split+splitEnd], black_inputs[split:split+splitEnd], target_scores[split:split+splitEnd])
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    white_inputs, black_inputs, target_scores = (torch.from_numpy(np.load(f)) for f in DATA_FILES)
+    total = len(target_scores)
+    val_size = max(1, int(total * VAL_RATIO))
+
+    order = torch.randperm(total, generator=torch.Generator().manual_seed(0))
+    white_inputs, black_inputs, target_scores = white_inputs[order], black_inputs[order], target_scores[order]
+    val_dataset = TensorDataset(white_inputs[:val_size], black_inputs[:val_size], target_scores[:val_size])
+    train_dataset = TensorDataset(white_inputs[val_size:], black_inputs[val_size:], target_scores[val_size:])
+
+    if torch.cuda.is_available():
+        device = torch.device("cuda")
+    elif torch.backends.mps.is_available():
+        device = torch.device("mps")
+    else:
+        device = torch.device("cpu")
+    print(f"Training on {len(train_dataset):,} positions, validating on {val_size:,}, using {device}")
     pin_memory = device.type == "cuda"
-    train_dataloader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True, pin_memory=pin_memory, num_workers=4)
-    val_dataloader = DataLoader(val_dataset, batch_size=BATCH_SIZE, pin_memory=pin_memory, num_workers=4)
+    train_dataloader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True, pin_memory=pin_memory, num_workers=4, persistent_workers=True)
+    val_dataloader = DataLoader(val_dataset, batch_size=BATCH_SIZE, pin_memory=pin_memory, num_workers=4, persistent_workers=True)
     model.to(device)
     optimizer = optim.Adam(model.parameters(), lr=0.001)
     best_val_loss = math.inf
@@ -222,8 +241,10 @@ def train(model):
         print(f"Validation loss: {val_loss:.6f}")
 
 def main():
-    build_data()
-    # train(NN())
+    # "python NNUE.py build" to rebuild the data
+    if "build" in sys.argv[1:] or not all(os.path.exists(f) for f in DATA_FILES):
+        build_data()
+    train(NN())
 
 if __name__ == "__main__":
     main()

@@ -27,14 +27,8 @@ public:
     static float sharedlayerWeights[256][768];
     static float sharedlayerBiases[256];
 
-    static float layerOneWeights[32][512];
-    static float layerOneBiases[32];
-
-    static float layerTwoWeights[32][32];
-    static float layerTwoBiases[32];
-
-    static float layerThreeWeights[1][32];
-    static float layerThreeBiases[1];
+    static float layerOneWeights[512];
+    static float layerOneBias;
 };
 
 #endif
